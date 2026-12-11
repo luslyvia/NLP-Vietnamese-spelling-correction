@@ -1,0 +1,6 @@
+# Thư viện cho dự án sửa lỗi chính tả (VSEC)
+# PyTorch KHÔNG nằm ở đây: cài riêng theo hướng dẫn, để chọn đúng bản có GPU (CUDA)
+tokenizers>=0.19
+datasets
+numpy
+gensim

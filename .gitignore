@@ -1,0 +1,12 @@
+# Checkpoint mô hình: rất nặng, không đưa lên git
+ckpt*/
+*.pt
+# Embedding và mô hình word2vec sinh ra (train lại được)
+*.npy
+*.w2v*
+# Kết quả dự đoán
+pred*.jsonl
+# Môi trường Python
+venv/
+.venv/
+__pycache__/
