@@ -10,3 +10,6 @@ pred*.jsonl
 venv/
 .venv/
 __pycache__/
+
+wiki_preprocessing*/
+
