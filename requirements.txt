@@ -1,0 +1,5 @@
+torch
+tokenizers>=0.19,<1
+datasets
+numpy
+gensim

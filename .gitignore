@@ -1,0 +1,25 @@
+# Môi trường ảo
+.venv/
+venv/
+ 
+# Python
+__pycache__/
+*.pyc
+ 
+# Dữ liệu (chia sẻ qua Drive)
+data/
+wiki_preprocessing/
+ 
+# File sinh ra khi train (chia sẻ qua Drive)
+ckpt/
+*.pt
+tokenizer.json
+embedding.npy
+embedding.w2v
+pred_*.jsonl
+ 
+# Hệ điều hành, editor
+.DS_Store
+Thumbs.db
+.vscode/
+ 
