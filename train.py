@@ -53,7 +53,7 @@ def main():
     torch.manual_seed(42)
     tok = Tokenizer.from_file("tokenizer.json")
     train_loader = make_loader(load("data/train.jsonl") + load("data/finetune_vsec.jsonl"), tok, shuffle=True)
-    val_loader = make_loader(load("data/val.jsonl"), tok)
+    val_loader = make_loader(load("data/valid.jsonl"), tok)
 
     model = Seq2SeqTransformer(tok.get_vocab_size(), pretrained_emb=np.load("embedding.npy")).to(DEVICE)
 

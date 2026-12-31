@@ -9,6 +9,7 @@ __pycache__/
 # Dữ liệu (chia sẻ qua Drive)
 data/
 wiki_preprocessing/
+Preprocessing/
  
 # File sinh ra khi train (chia sẻ qua Drive)
 ckpt/
@@ -22,4 +23,6 @@ pred_*.jsonl
 .DS_Store
 Thumbs.db
 .vscode/
+
+
  

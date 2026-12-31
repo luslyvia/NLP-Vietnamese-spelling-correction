@@ -64,9 +64,9 @@ if __name__ == "__main__":
 
     os.makedirs("data", exist_ok=True)
 
-    # Wiki: train / validation / test
-    for csv_name, out in [("train", "train"), ("validation", "val"), ("test", "test")]:
-        with open(f"wiki_preprocessing/Wiki_{csv_name}.csv", encoding="utf-8-sig", newline="") as f:
+    # train / validation / test
+    for csv_name, out in [("train", "train"), ("valid", "valid"), ("test", "test")]:
+        with open(f"Preprocessing/{csv_name}.csv", encoding="utf-8-sig", newline="") as f:
             pairs = [(r["noisy_text"] or "", r["clean_text"] or "") for r in csv.DictReader(f)]
         save(pairs, f"data/{out}.jsonl")
 
