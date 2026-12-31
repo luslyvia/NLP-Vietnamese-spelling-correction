@@ -22,7 +22,7 @@ def normalize_tone(word):
     v = [i for i, c in enumerate(base) if c in "aăâeêioôơuưy"]
     if base.startswith("qu") or (base.startswith("gi") and len(v) > 1):
         v = [i for i in v if i != 1]
-    if not v or v[-1] - v[0] != len(v) - 1:        # từ nước ngoài -> giữ nguyên
+    if not v or v[-1] - v[0] != len(v) - 1:        
         return word
 
     marked = [i for i in v if base[i] in "ăâêôơư"]
