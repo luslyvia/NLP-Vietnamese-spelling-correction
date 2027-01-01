@@ -52,7 +52,7 @@ def run_epoch(model, loader, loss_fn, opt=None, sched=None):
 def main():
     torch.manual_seed(42)
     tok = Tokenizer.from_file("tokenizer.json")
-    train_loader = make_loader(load("data/train.jsonl") + load("data/finetune_vsec.jsonl"), tok, shuffle=True)
+    train_loader = make_loader(load("data/train.jsonl"), tok, shuffle=True)
     val_loader = make_loader(load("data/valid.jsonl"), tok)
 
     model = Seq2SeqTransformer(tok.get_vocab_size(), pretrained_emb=np.load("embedding.npy")).to(DEVICE)
