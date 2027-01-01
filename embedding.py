@@ -10,10 +10,10 @@ from data import TONES, load
 
 DIM = 256
 
-rows = load("data/train.jsonl") + load("data/finetune_vsec.jsonl")
+rows = load("data/train.jsonl")
 texts = [r[key] for r in rows for key in ("src", "tgt")]
 
-# ---- 1. BPE: cắt câu thành các mảnh từ (subword) ----
+# BPE: cắt câu thành các mảnh từ (subword)
 letters = set("abcdefghijklmnopqrstuvwxyzđ") | {
     unicodedata.normalize("NFC", v + t)
     for v, t in itertools.product("aăâeêioôơuưy", ["", *TONES])}
@@ -28,12 +28,12 @@ tok.train_from_iterator(texts, trainers.BpeTrainer(
     initial_alphabet=sorted(letters | {c.upper() for c in letters} | set("0123456789"))))
 tok.save("tokenizer.json")
 
-# ---- 2. Skip-gram: token xuất hiện trong ngữ cảnh giống nhau -> vector gần nhau ----
+# Skip-gram
 sentences = [tok.encode(t).tokens for t in texts]
 w2v = Word2Vec(sentences, sg=1, vector_size=DIM, window=5, min_count=1,
                negative=5, epochs=10, workers=4, seed=42)
 
-# ---- 3. Xếp vector theo id của tokenizer (token không có vector thì để ngẫu nhiên) ----
+# Xếp vector theo id của tokenizer (token không có vector thì để ngẫu nhiên)
 std = DIM ** -0.5
 E = np.random.default_rng(42).normal(0, std, (tok.get_vocab_size(), DIM)).astype(np.float32)
 found = {i: w2v.wv[t] for t, i in tok.get_vocab().items() if t in w2v.wv}
@@ -42,7 +42,3 @@ for i, vector in found.items():
     E[i] = vector * scale
 E[0] = 0                                                # <pad>
 np.save("embedding.npy", E)
-
-for t in ["▁học", "▁trường", "▁không"]:                 # chụp đưa vào báo cáo
-    if t in w2v.wv:
-        print(t, "gần với:", [w for w, _ in w2v.wv.most_similar(t, topn=5)])
