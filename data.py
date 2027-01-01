@@ -6,12 +6,11 @@ import random
 import re
 import unicodedata
 
-TONES = "\u0301\u0300\u0309\u0303\u0323"          # sDưới đây là đánh giá chi tiết từng phần để bạn thấy rõ hai bản khác nhau ở đâu.ắc, huyền, hỏi, ngã, nặng
-PUNCT = r"[.,;:!?…()\[\]{}\"“”‘’«»]"
+TONES = "\u0301\u0300\u0309\u0303\u0323"   # dấu thanh (sắc, huyền, hỏi, ngã, nặng)
+PUNCT = r"[.,;:!?…()\[\]{}\"“”‘’«»]"       # dấu câu
 
 
 def normalize_tone(word):
-    """Đặt dấu thanh của 1 âm tiết về đúng vị trí (cuả -> của, hoà -> hòa)."""
     nfd = unicodedata.normalize("NFD", word)
     tones = [c for c in nfd if c in TONES]
     if not word.isalpha() or len(tones) != 1:
@@ -61,20 +60,11 @@ def load(path):
 
 if __name__ == "__main__":
     from datasets import load_dataset
-
     os.makedirs("data", exist_ok=True)
 
-    # train / validation / test
+    # train/validation/test
     for csv_name, out in [("train", "train"), ("valid", "valid"), ("test", "test")]:
         with open(f"Preprocessing/{csv_name}.csv", encoding="utf-8-sig", newline="") as f:
             pairs = [(r["noisy_text"] or "", r["clean_text"] or "") for r in csv.DictReader(f)]
         save(pairs, f"data/{out}.jsonl")
 
-    # VSEC: 30% để test, 70% để train thêm
-    ds = load_dataset("nguyenthanhasia/vsec-vietnamese-spell-correction")
-    pairs = [p for split in ds for p in zip(ds[split]["text"], ds[split]["corrected_text"])]
-    random.seed(42)
-    random.shuffle(pairs)
-    cut = int(len(pairs) * 0.3)
-    save(pairs[:cut], "data/test_vsec.jsonl")
-    save(pairs[cut:], "data/finetune_vsec.jsonl")
