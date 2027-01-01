@@ -3,12 +3,14 @@
 - Gõ thử từng câu:    python evaluate.py demo
 """
 import sys
+import unicodedata
+from collections import Counter
 from difflib import SequenceMatcher
 
 import torch
 from tokenizers import Tokenizer
 
-from data import load, normalize_text
+from data import TONES, load, normalize_text
 from model import EOS, Seq2SeqTransformer
 from train import DEVICE, MAX_LEN, pad
 
@@ -34,7 +36,37 @@ def get_edits(src, other):
     return edits
 
 
+def strip_marks(word, marks=None):
+    """Bỏ các dấu trong marks (mặc định: bỏ mọi dấu, đ -> d)."""
+    nfd = unicodedata.normalize("NFD", word)
+    if marks is None:
+        return "".join(c for c in nfd if not unicodedata.combining(c)).replace("đ", "d")
+    return "".join(c for c in nfd if c not in marks)
+
+
+def error_type(wrong, right):
+    """Phân loại 1 lỗi: wrong, right là danh sách âm tiết trước và sau khi sửa."""
+    if len(wrong) != 1 or len(right) != 1:
+        return "thừa/thiếu/tách/gộp từ"
+    if strip_marks(wrong[0], TONES) == strip_marks(right[0], TONES):
+        return "dấu thanh"
+    if strip_marks(wrong[0]) == strip_marks(right[0]):
+        return "dấu mũ/móc/đ"
+    return "chữ cái"
+
+
+def show(src, pred):
+    """In câu có đánh dấu chỗ sai: [sai → đúng | loại lỗi]."""
+    out, last = [], 0
+    for (i, j), new in get_edits(src, pred).items():
+        wrong = src[i:j]
+        out += src[last:i] + [f"[{' '.join(wrong) or '∅'} → {' '.join(new) or '∅'} | {error_type(wrong, new)}]"]
+        last = j
+    print(" ".join(out + src[last:]))
+
+
 def score(name, rows, preds):
+    total, ok = Counter(), Counter()
     n_gold = n_pred = detected = fixed = exact = unchanged = 0
     for r, pred in zip(rows, preds):
         src, tgt, pred = r["src"].split(), r["tgt"].split(), pred.split()
@@ -45,12 +77,18 @@ def score(name, rows, preds):
         fixed += len(gold.items() & guess.items())      # đúng chỗ và sửa đúng
         exact += pred == tgt
         unchanged += src == tgt
+        for (i, j), new in gold.items():                # thống kê theo loại lỗi
+            kind = error_type(src[i:j], new)
+            total[kind] += 1
+            ok[kind] += guess.get((i, j)) == new
 
     print(f"\n=== {name} ({len(rows)} câu) ===")
     for label, tp in [("Detection ", detected), ("Correction", fixed)]:
         p, r = tp / max(n_pred, 1), tp / max(n_gold, 1)
         print(f"{label}: Precision {p:.2%} | Recall {r:.2%} | F1 {2 * p * r / max(p + r, 1e-9):.2%}")
     print(f"Đúng cả câu: {exact / len(rows):.2%} (nếu không sửa gì: {unchanged / len(rows):.2%})")
+    for kind, n in total.most_common():
+        print(f"  {kind}: sửa đúng {ok[kind]}/{n} ({ok[kind] / n:.2%})")
 
 
 if __name__ == "__main__":
@@ -62,12 +100,7 @@ if __name__ == "__main__":
     if "demo" in sys.argv:
         while (text := input("\nNhập câu sai (q để thoát): ").strip()) != "q":
             norm = normalize_text(text)
-            src, pred = norm.split(), correct(model, tok, [norm])[0]
-            edits = get_edits(src, pred.split())
-            print(f"Phát hiện {len(edits)} lỗi:")
-            for (i, j), new in edits.items():
-                print(f"  vị trí {i}: '{' '.join(src[i:j])}' -> '{' '.join(new)}'")
-            print("Đã sửa:", pred)
+            show(norm.split(), correct(model, tok, [norm])[0].split())
     else:
         for name, rows in [("TRAIN (tối đa 2000 câu)", load("data/train.jsonl")[:2000]),
                            ("TEST WIKI", load("data/test.jsonl")),
