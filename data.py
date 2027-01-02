@@ -2,7 +2,6 @@
 import csv
 import json
 import os
-import random
 import re
 import unicodedata
 
@@ -59,7 +58,6 @@ def load(path):
 
 
 if __name__ == "__main__":
-    from datasets import load_dataset
     os.makedirs("data", exist_ok=True)
 
     # train/validation/test
