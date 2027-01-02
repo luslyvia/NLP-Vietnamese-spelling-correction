@@ -3,3 +3,6 @@ tokenizers>=0.19,<1
 datasets
 numpy
 gensim
+transformers 
+sentencepiece 
+accelerate
