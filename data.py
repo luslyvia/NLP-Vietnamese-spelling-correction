@@ -38,7 +38,7 @@ def normalize_text(text):
     """Chuẩn hóa Unicode, bỏ emoji/ký tự điều khiển, viết thường, tách dấu câu, chuẩn hóa dấu thanh."""
     text = re.sub(r"[\n\r\t]", " ", unicodedata.normalize("NFC", text))
     text = "".join(c for c in text if unicodedata.category(c) not in ("So", "Cc", "Cf", "Co", "Cs"))
-    text = re.sub(rf"(?<!\d){PUNCT}|{PUNCT}(?!\d)", r" \g<0> ", text.lower())   # giữ số 3.5
+    text = re.sub(rf"(?<!\d){PUNCT}|{PUNCT}(?!\d)", r" \g<0> ", text.lower())  
     return " ".join(normalize_tone(w) for w in text.split())
 
 
