@@ -2,6 +2,7 @@
 - Chấm điểm:          python evaluate.py
 - Gõ thử từng câu:    python evaluate.py demo
 """
+import os
 import sys
 import unicodedata
 from collections import Counter
@@ -23,6 +24,19 @@ def correct(model, tok, texts):
         out = model.generate(src.to(DEVICE), MAX_LEN)
         preds += tok.decode_batch(out.tolist())        # tự bỏ <s>, </s>, <pad>
     return preds
+
+
+def edit_distance(a, b):
+    """Khoảng cách Levenshtein tối ưu bộ nhớ (dùng chung cho cả WER và CER)."""
+    if len(a) < len(b):
+        a, b = b, a
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        curr = [i] + [0] * len(b)
+        for j, cb in enumerate(b, 1):
+            curr[j] = min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + (ca != cb))
+        prev = curr
+    return prev[-1]
 
 
 def get_edits(src, other):
@@ -67,16 +81,33 @@ def show(src, pred):
 
 def score(name, rows, preds):
     total, ok = Counter(), Counter()
-    n_gold = n_pred = detected = fixed = exact = unchanged = 0
-    for r, pred in zip(rows, preds):
-        src, tgt, pred = r["src"].split(), r["tgt"].split(), pred.split()
+    n_gold = n_pred = detected = fixed = exact = unchanged = over_corr = 0
+    wer_err = wer_raw = total_words = 0
+    cer_err = cer_raw = total_chars = 0
+
+    for r, pred_str in zip(rows, preds):
+        src_str, tgt_str = r["src"], r["tgt"]
+        src, tgt, pred = src_str.split(), tgt_str.split(), pred_str.split()
         gold, guess = get_edits(src, tgt), get_edits(src, pred)
+
         n_gold += len(gold)
         n_pred += len(guess)
         detected += len(gold.keys() & guess.keys())     # tìm đúng chỗ sai
         fixed += len(gold.items() & guess.items())      # đúng chỗ và sửa đúng
         exact += pred == tgt
-        unchanged += src == tgt
+        if src == tgt:
+            unchanged += 1
+            over_corr += pred != tgt                    # câu vốn đúng nhưng bị sửa sai
+
+        # WER & CER (càng thấp càng tốt)
+        wer_err += edit_distance(pred, tgt)
+        wer_raw += edit_distance(src, tgt)
+        total_words += len(tgt)
+
+        cer_err += edit_distance(pred_str, tgt_str)
+        cer_raw += edit_distance(src_str, tgt_str)
+        total_chars += len(tgt_str)
+
         for (i, j), new in gold.items():                # thống kê theo loại lỗi
             kind = error_type(src[i:j], new)
             total[kind] += 1
@@ -85,8 +116,15 @@ def score(name, rows, preds):
     print(f"\n=== {name} ({len(rows)} câu) ===")
     for label, tp in [("Detection ", detected), ("Correction", fixed)]:
         p, r = tp / max(n_pred, 1), tp / max(n_gold, 1)
-        print(f"{label}: Precision {p:.2%} | Recall {r:.2%} | F1 {2 * p * r / max(p + r, 1e-9):.2%}")
-    print(f"Đúng cả câu: {exact / len(rows):.2%} (nếu không sửa gì: {unchanged / len(rows):.2%})")
+        f1 = 2 * p * r / max(p + r, 1e-9)
+        f05 = 1.25 * p * r / max(0.25 * p + r, 1e-9)
+        print(f"{label}: P {p:.2%} | R {r:.2%} | F1 {f1:.2%} | F0.5 {f05:.2%}")
+
+    print(f"WER        : {wer_err / max(total_words, 1):.2%} (gốc: {wer_raw / max(total_words, 1):.2%})")
+    print(f"CER        : {cer_err / max(total_chars, 1):.2%} (gốc: {cer_raw / max(total_chars, 1):.2%})")
+    print(f"Exact Match: {exact / len(rows):.2%} (không sửa gì: {unchanged / len(rows):.2%})")
+    if unchanged > 0:
+        print(f"Over-corr  : {over_corr}/{unchanged} câu sạch bị sửa nhầm ({over_corr / unchanged:.2%})")
     for kind, n in total.most_common():
         print(f"  {kind}: sửa đúng {ok[kind]}/{n} ({ok[kind] / n:.2%})")
 
@@ -102,7 +140,11 @@ if __name__ == "__main__":
             norm = normalize_text(text)
             show(norm.split(), correct(model, tok, [norm])[0].split())
     else:
-        for name, rows in [("TRAIN (tối đa 2000 câu)", load("data/train.jsonl")[:2000]),
-                           ("TEST WIKI", load("data/test.jsonl")),
-                           ("TEST VSEC", load("data/test_vsec.jsonl"))]:
-            score(name, rows, correct(model, tok, [r["src"] for r in rows]))
+        sets = [
+            ("TRAIN (tối đa 2000 câu)", "data/train.jsonl", 2000),
+            ("TEST", "data/test.jsonl", None),
+        ]
+        for name, path, limit in sets:
+            if os.path.exists(path):
+                rows = load(path)[:limit]
+                score(name, rows, correct(model, tok, [r["src"] for r in rows]))
